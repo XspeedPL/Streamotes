@@ -12,10 +12,6 @@ import java.util.Objects;
 public class CompatServer {
 	public static final ResourceLocation IDENT = Objects.requireNonNull(ResourceLocation.tryBuild("xeed", StreamotesCommon.NAME));
 
-	public static boolean permissionPredicate(CommandSourceStack source) {
-		return source.hasPermission(3);
-	}
-
 	public static void onInitializeServer(RegisterPayloadHandlersEvent event) {
 		event.registrar(JsonPayload.PACKET_ID.id().getNamespace()).optional().playToClient(JsonPayload.PACKET_ID, JsonPayload.PACKET_CODEC, (packet, context) -> Streamotes.INSTANCE.onReceiveJsonPacket(packet.json()));
 	}

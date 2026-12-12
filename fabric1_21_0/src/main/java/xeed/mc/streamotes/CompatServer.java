@@ -12,10 +12,6 @@ import java.util.Objects;
 public class CompatServer {
 	public static final ResourceLocation IDENT = Objects.requireNonNull(ResourceLocation.tryBuild("xeed", StreamotesCommon.NAME));
 
-	public static boolean permissionPredicate(CommandSourceStack source) {
-		return source.hasPermission(3);
-	}
-
 	public static void onInitializeServer() {
 		PayloadTypeRegistry.playS2C().register(JsonPayload.PACKET_ID, JsonPayload.PACKET_CODEC);
 	}

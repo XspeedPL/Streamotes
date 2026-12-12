@@ -68,24 +68,30 @@ public class StreamotesCommon {
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext, Commands.CommandSelection environment) {
 		dispatcher.register(Commands.literal(NAME)
-			.requires(CompatServer::permissionPredicate)
-			.then(Commands.literal(RELOAD)
+#if MC >= 260400
+			.requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_ADMINS))
+#elif MC >= 12111
+			.requires(source -> source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN))
+#else
+				.requires(source -> source.hasPermission(3))
+#endif
+				.then(Commands.literal(RELOAD)
+					.executes(context -> {
+						ModConfigModel.reload();
+						context.getSource().getServer().getPlayerList().broadcastAll(createConfigPacket(false));
+						return Command.SINGLE_SUCCESS;
+					})
+				)
+				.then(Commands.literal(FORCE_RELOAD)
+					.executes(context -> {
+						ModConfigModel.reload();
+						context.getSource().getServer().getPlayerList().broadcastAll(createConfigPacket(true));
+						return Command.SINGLE_SUCCESS;
+					}))
 				.executes(context -> {
-					ModConfigModel.reload();
-					context.getSource().getServer().getPlayerList().broadcastAll(createConfigPacket(false));
+					CompatServer.sendFeedback(context.getSource(), Component.literal("Usage: /" + NAME + " [" + RELOAD + "|" + FORCE_RELOAD + "]"), false);
 					return Command.SINGLE_SUCCESS;
 				})
-			)
-			.then(Commands.literal(FORCE_RELOAD)
-				.executes(context -> {
-					ModConfigModel.reload();
-					context.getSource().getServer().getPlayerList().broadcastAll(createConfigPacket(true));
-					return Command.SINGLE_SUCCESS;
-				}))
-			.executes(context -> {
-				CompatServer.sendFeedback(context.getSource(), Component.literal("Usage: /" + NAME + " [" + RELOAD + "|" + FORCE_RELOAD + "]"), false);
-				return Command.SINGLE_SUCCESS;
-			})
 		);
 	}
 }

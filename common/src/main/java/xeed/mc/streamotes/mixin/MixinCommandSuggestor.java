@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.client.gui.components.CommandSuggestions;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import xeed.mc.streamotes.ActivationOption;
@@ -12,11 +13,14 @@ import xeed.mc.streamotes.emoticon.EmoticonRegistry;
 
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.gui.components.CommandSuggestions;
 
 @Mixin(CommandSuggestions.class)
 public class MixinCommandSuggestor {
+	#if MC >= 260400
+		@WrapOperation(method = "updateCommandInfo", at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/suggestions/SuggestionContext;suggest(Ljava/lang/Iterable;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;"))
+	#else
 	@WrapOperation(method = "updateCommandInfo", at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/SharedSuggestionProvider;suggest(Ljava/lang/Iterable;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;"))
+#endif
 	private CompletableFuture<Suggestions> atRefreshSuggestMatching(Iterable<String> candidates, SuggestionsBuilder builder, Operation<CompletableFuture<Suggestions>> original) {
 		var text = builder.getRemaining().toLowerCase(Locale.ROOT);
 		var mode = Streamotes.INSTANCE.getConfig().activationMode;

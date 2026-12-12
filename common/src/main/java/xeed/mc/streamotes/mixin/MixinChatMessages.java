@@ -24,7 +24,11 @@ public class MixinChatMessages {
 		var message = original.call(instance);
 
 		var textCollector = new ComponentCollector();
+#if MC >= 260400
+		message.visitUnbounded((style, part) -> {
+#else
 		message.visit((style, part) -> {
+#endif
 			if (style.getFont() == Compat.getDefaultFont()) {
 				maybeStyled(textCollector, part, style);
 			}
