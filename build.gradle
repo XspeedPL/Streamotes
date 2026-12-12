@@ -8,62 +8,53 @@ allprojects {
 	jar {
 		duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 	}
+
+	def target = project.name =~ /^(fabric|forge)(\d+(?:_\d+)+)$/
+
+	if (target.matches()) {
+		def loader = target.group(1)
+		def mc = target.group(2).tokenize("_")*.toInteger()
+
+		def mcVersion = mc[0] * 10000 +
+			mc[1] * 100 +
+			(mc.size() > 2 ? mc[2] : 0)
+
+		repositories {
+			mavenCentral()
+		}
+
+		dependencies {
+			annotationProcessor libs.manifold.preprocessor
+		}
+
+		tasks.withType(JavaCompile).configureEach {
+			options.fork = true
+			options.compilerArgs += [
+				"-Xplugin:Manifold",
+				"-AMC=${mcVersion}".toString(),
+				loader == "fabric" ? "-AFABRIC" : "-ANEOFORGE"
+			]
+			options.forkOptions.jvmArgs += [
+				'--add-exports=java.base/jdk.internal.access=ALL-UNNAMED',
+				'--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED'
+			]
+		}
+	}
 }
 
-tasks.register("assembleFabric", Copy) {
-	from "fabric26_3/build/libs",
-		"fabric26_2/build/libs",
-		"fabric26_1/build/libs",
-		"fabric1_21_11/build/libs",
-		"fabric1_21_10/build/libs",
-		"fabric1_21_7/build/libs",
-		"fabric1_21_5/build/libs",
-		"fabric1_21_4/build/libs",
-		"fabric1_21_3/build/libs",
-		"fabric1_21_0/build/libs",
-		"fabric1_20_6/build/libs"
-	into "build/libs"
-	include "*.jar"
-	dependsOn ":fabric26_3:assemble",
-		":fabric26_2:assemble",
-		":fabric26_1:assemble",
-		":fabric1_21_11:assemble",
-		":fabric1_21_10:assemble",
-		":fabric1_21_7:assemble",
-		":fabric1_21_5:assemble",
-		":fabric1_21_4:assemble",
-		":fabric1_21_3:assemble",
-		":fabric1_21_0:assemble",
-		":fabric1_20_6:assemble"
-	duplicatesStrategy DuplicatesStrategy.INCLUDE
-}
+["fabric", "forge"].each { loader ->
+	def modules = subprojects.findAll {
+		it.name.startsWith(loader)
+	}
 
-tasks.register("assembleForge", Copy) {
-	from "forge26_3/build/libs",
-		"forge26_2/build/libs",
-		"forge26_1/build/libs",
-		"forge1_21_11/build/libs",
-		"forge1_21_10/build/libs",
-		"forge1_21_7/build/libs",
-		"forge1_21_5/build/libs",
-		"forge1_21_4/build/libs",
-		"forge1_21_3/build/libs",
-		"forge1_21_0/build/libs",
-		"forge1_20_6/build/libs"
-	into "build/libs"
-	include "*.jar"
-	dependsOn ":forge26_3:assemble",
-		":forge26_2:assemble",
-		":forge26_1:assemble",
-		":forge1_21_11:assemble",
-		":forge1_21_10:assemble",
-		":forge1_21_7:assemble",
-		":forge1_21_5:assemble",
-		":forge1_21_4:assemble",
-		":forge1_21_3:assemble",
-		":forge1_21_0:assemble",
-		":forge1_20_6:assemble"
-	duplicatesStrategy DuplicatesStrategy.INCLUDE
+	tasks.register("assemble${loader.capitalize()}", Copy) {
+		from modules.collect { it.layout.buildDirectory.dir("libs") }
+		dependsOn modules.collect { "${it.path}:assemble" }
+
+		into layout.buildDirectory.dir("libs")
+		include "*.jar"
+		duplicatesStrategy DuplicatesStrategy.INCLUDE
+	}
 }
 
 tasks.register("assembleAll", Copy) {
