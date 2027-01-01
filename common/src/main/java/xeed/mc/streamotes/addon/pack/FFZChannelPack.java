@@ -18,13 +18,23 @@ public class FFZChannelPack {
 			var apiURI = TwitchEmotesAPI.getURI("https://api.frankerfacez.com/v1/room/" + channelName.toLowerCase());
 
 			var root = TwitchEmotesAPI.getJsonObj(apiURI);
-			if (root == null) {
+			if (root == null || !root.has("room")) {
 				throw new EmoteLoaderException("Failed to grab FrankerFaceZ channel emotes for " + channelName);
 			}
 
-			int setId = root.getAsJsonObject("room").get("set").getAsInt();
-			var set = root.getAsJsonObject("sets").getAsJsonObject(String.valueOf(setId));
-			var emoticons = set.getAsJsonArray("emoticons");
+			var roomElem = root.get("room");
+			if (roomElem == null || roomElem.isJsonNull()) return;
+			var setElem = roomElem.getAsJsonObject().get("set");
+			if (setElem == null || setElem.isJsonNull()) return;
+			int setId = setElem.getAsInt();
+
+			var setsElem = root.get("sets");
+			if (setsElem == null || setsElem.isJsonNull()) return;
+			var setObjElem = setsElem.getAsJsonObject().get(String.valueOf(setId));
+			if (setObjElem == null || setObjElem.isJsonNull()) return;
+			var emoticonsElem = setObjElem.getAsJsonObject().get("emoticons");
+			if (emoticonsElem == null || emoticonsElem.isJsonNull()) return;
+			var emoticons = emoticonsElem.getAsJsonArray();
 			for (int j = 0; j < emoticons.size(); j++) {
 				var emoticonObject = emoticons.get(j).getAsJsonObject();
 
@@ -41,7 +51,7 @@ public class FFZChannelPack {
 			}
 		}
 		catch (Exception e) {
-			if (!(e.getCause() instanceof FileNotFoundException)) {
+			if (!(e instanceof FileNotFoundException || e.getCause() instanceof FileNotFoundException)) {
 				throw new EmoteLoaderException("Unhandled exception", e);
 			}
 		}

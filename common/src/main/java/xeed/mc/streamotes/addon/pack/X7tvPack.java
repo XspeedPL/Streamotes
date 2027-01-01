@@ -22,12 +22,23 @@ public class X7tvPack {
 		try {
 			var apiURI = TwitchEmotesAPI.getURI("https://7tv.io/v3/emote-sets/global");
 
-			var emotes = TwitchEmotesAPI.getJsonObj(apiURI).get("emotes").getAsJsonArray();
+			var obj = TwitchEmotesAPI.getJsonObj(apiURI);
+			if (obj == null) return;
+			var elem = obj.get("emotes");
+			if (elem == null || elem.isJsonNull()) return;
+			var emotes = elem.getAsJsonArray();
 			for (int i = 0; i < emotes.size(); i++) {
 				var entry = emotes.get(i).getAsJsonObject();
 				var code = TwitchEmotesAPI.getJsonString(entry, "name");
 
-				int flags = entry.getAsJsonObject("data").get("flags").getAsInt();
+				int flags = 0;
+				var data = entry.get("data");
+				if (data != null && data.isJsonObject()) {
+					var flagsElem = data.getAsJsonObject().get("flags");
+					if (flagsElem != null && !flagsElem.isJsonNull()) {
+						flags = flagsElem.getAsInt();
+					}
+				}
 				var zeroWidth = (flags & FLAG_ZERO_WIDTH) != 0;
 
 				var emoticon = EmoticonRegistry.registerEmoticon(".7tv", code, zeroWidth, PRIO, X7tvPack::loadEmoticonImage);
@@ -38,7 +49,7 @@ public class X7tvPack {
 			}
 		}
 		catch (Exception e) {
-			if (!(e.getCause() instanceof FileNotFoundException)) {
+			if (!(e instanceof FileNotFoundException || e.getCause() instanceof FileNotFoundException)) {
 				throw new EmoteLoaderException("Unhandled exception", e);
 			}
 		}
