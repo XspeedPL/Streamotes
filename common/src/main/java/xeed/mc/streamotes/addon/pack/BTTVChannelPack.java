@@ -1,6 +1,7 @@
 package xeed.mc.streamotes.addon.pack;
 
 import com.google.common.collect.Iterables;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.mojang.datafixers.util.Pair;
 import xeed.mc.streamotes.addon.TwitchEmotesAPI;
@@ -21,12 +22,14 @@ public class BTTVChannelPack {
 			var apiURI = TwitchEmotesAPI.getURI("https://api.betterttv.net/3/cached/users/twitch/" + TwitchEmotesAPI.getChannelId(channelName));
 
 			var root = TwitchEmotesAPI.getJsonObj(apiURI);
-			if (root == null || !root.has("channelEmotes")) {
+			if (root == null || (!root.has("channelEmotes") && !root.has("sharedEmotes"))) {
 				throw new EmoteLoaderException("Failed to grab BTTV channel emotes (unexpected status)");
 			}
 
-			var chEmotes = TwitchEmotesAPI.getJsonArray(root, "channelEmotes");
-			var shEmotes = TwitchEmotesAPI.getJsonArray(root, "sharedEmotes");
+			var chElem = root.get("channelEmotes");
+			var shElem = root.get("sharedEmotes");
+			var chEmotes = chElem == null || chElem.isJsonNull() ? new JsonArray() : chElem.getAsJsonArray();
+			var shEmotes = shElem == null || shElem.isJsonNull() ? new JsonArray() : shElem.getAsJsonArray();
 
 			for (JsonElement emote : Iterables.concat(chEmotes, shEmotes)) {
 				var entry = emote.getAsJsonObject();
@@ -39,7 +42,7 @@ public class BTTVChannelPack {
 			}
 		}
 		catch (Exception e) {
-			if (!(e.getCause() instanceof FileNotFoundException)) {
+			if (!(e instanceof FileNotFoundException || e.getCause() instanceof FileNotFoundException)) {
 				throw new EmoteLoaderException("Unhandled exception", e);
 			}
 		}

@@ -37,7 +37,10 @@ public class TwitchEmotesAPI {
 	private static final ConcurrentHashMap<URI, CacheEntry<JsonElement>> jsonCache = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<String, CacheEntry<String>> channelIdCache = new ConcurrentHashMap<>();
 	private static final Gson gson = new Gson();
-	private static final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+	private static final HttpClient client = HttpClient.newBuilder()
+		.connectTimeout(Duration.ofSeconds(10))
+		.followRedirects(HttpClient.Redirect.NORMAL)
+		.build();
 
 	private static File cacheDir;
 	private static File cachedEmotes;
@@ -93,7 +96,15 @@ public class TwitchEmotesAPI {
 				.build();
 
 			var resp = client.send(req, HttpResponse.BodyHandlers.ofInputStream());
-			if (resp.statusCode() == 404) throw new FileNotFoundException();
+			int status = resp.statusCode();
+			if (status == 404) {
+				resp.body().close();
+				throw new FileNotFoundException(uri.toString());
+			}
+			if (status / 100 != 2) {
+				resp.body().close();
+				throw new IOException("HTTP request to " + uri + " returned " + status);
+			}
 
 			return getInputStream(resp);
 		}
@@ -110,17 +121,26 @@ public class TwitchEmotesAPI {
 	}
 
 	public static <T extends JsonElement> JsonElement getJson(URI uri, Class<T> cls) {
-		return jsonCache.compute(uri, (key, entry) -> entry == null || entry.expTime() < System.currentTimeMillis()
-			? new CacheEntry<>(getJson(new InputStreamReader(openStream(key)), cls), System.currentTimeMillis() + CACHE_LIFETIME_JSON)
-			: entry).item;
+		return jsonCache.compute(uri, (key, entry) -> {
+			if (entry != null && entry.expTime() >= System.currentTimeMillis()) return entry;
+
+			try (var reader = new InputStreamReader(openStream(key), StandardCharsets.UTF_8)) {
+				return new CacheEntry<>(getJson(reader, cls), System.currentTimeMillis() + CACHE_LIFETIME_JSON);
+			}
+			catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		}).item;
 	}
 
 	public static JsonObject getJsonObj(URI uri) {
-		return getJson(uri, JsonObject.class).getAsJsonObject();
+		var elem = getJson(uri, JsonObject.class);
+		return elem != null && elem.isJsonObject() ? elem.getAsJsonObject() : null;
 	}
 
 	public static JsonArray getJsonArr(URI uri) {
-		return getJson(uri, JsonArray.class).getAsJsonArray();
+		var elem = getJson(uri, JsonArray.class);
+		return elem != null && elem.isJsonArray() ? elem.getAsJsonArray() : null;
 	}
 
 	private static HttpResponse<InputStream> makeGQL(String name) {

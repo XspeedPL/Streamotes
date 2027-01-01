@@ -9,6 +9,7 @@ import java.io.BufferedReader;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
@@ -96,14 +97,14 @@ public class TwitchSubscriberPack {
 			try {
 				loadSource1(channel, channelId);
 			}
-			catch (IOException ignored) {
+			catch (IOException | UncheckedIOException ignored) {
 				loadSource2(channel, channelId);
 			}
 		}
-		catch (FileNotFoundException ignored) {
-		}
 		catch (Exception e) {
-			throw new EmoteLoaderException("Unhandled exception", e);
+			if (!(e instanceof FileNotFoundException || e.getCause() instanceof FileNotFoundException)) {
+				throw new EmoteLoaderException("Unhandled exception", e);
+			}
 		}
 	}
 
